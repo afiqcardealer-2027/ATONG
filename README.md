@@ -59,6 +59,8 @@ Salin satu blok `{ ... }` yang sedia ada, tampal selepas blok terakhir, kemudian
 ```json
 {
   "id": "perodua-axia-2021",
+  "no_stok": "WM 200",
+  "status": "ada",
   "jenis": "kereta",
   "jenama": "Perodua",
   "model": "Axia 1.0 GXtra",
@@ -81,9 +83,13 @@ Salin satu blok `{ ... }` yang sedia ada, tampal selepas blok terakhir, kemudian
 | Medan | Keterangan |
 |---|---|
 | `id` | Kod unik untuk kenderaan ini. Huruf kecil, nombor dan sengkang sahaja, **tiada ruang**. Ia menjadi link: `kenderaan.html?id=perodua-axia-2021`. |
+| `no_stok` | No. stok kedai (pilihan). Dipapar di halaman butiran dan dimasukkan dalam mesej WhatsApp pelanggan, supaya anda tahu unit mana yang ditanya. |
+| `status` | `"ada"` = sedia ada, `"akan-tiba"` = dalam perjalanan (label oren **AKAN TIBA**), `"ditempah"` = sudah ditempah (label **DITEMPAH**, kalkulator disembunyikan). Kenderaan sedia ada dipapar dahulu, diikuti akan tiba dan ditempah. |
 | `jenis` | `"kereta"` atau `"motor"` |
 | `jenama`, `model` | Contoh: `"Perodua"`, `"Axia 1.0 GXtra"` |
-| `tahun`, `harga`, `jarak_km`, `cc`, `pemilik` | **Nombor sahaja**, tanpa tanda petik, tanpa "RM" dan tanpa koma. Contoh: `28500`, bukan `"RM 28,500"` |
+| `tahun`, `harga`, `jarak_km`, `cc`, `pemilik` | **Nombor sahaja**, tanpa tanda petik, tanpa "RM" dan tanpa koma. Contoh: `28500`, bukan `"RM 28,500"`. Masukkan **harga jualan** (harga yang pelanggan nampak). |
+| `harga_teks` | Pilihan. Teks harga khas yang menggantikan paparan harga, contohnya `"RM 275,000 – RM 285,000"`. `harga` tetap perlu diisi (untuk susunan dan kalkulator). |
+| `gred` | Pilihan. Gred kenderaan, contohnya `"5"` atau `"4.5"`. Dipapar sebagai "Gred 5" pada kad motor yang tiada `cc`. |
 | `transmisi` | Contoh: `"Auto"`, `"Manual"`. Untuk kereta, ini dipapar pada kad. Untuk motor, kad papar `cc`. |
 | `bahan_api`, `warna`, `lokasi` | Teks biasa |
 | `gambar` | Senarai gambar (lihat bahagian 3). Guna `[]` jika belum ada gambar; ikon kereta/motor akan dipaparkan. |
@@ -103,11 +109,14 @@ Medan yang tak diperlukan boleh dibuang. Contohnya, jika tiada maklumat warna, b
 ### Tanda terjual / buang kenderaan
 
 - **Terjual:** tukar `"sold": false` kepada `"sold": true`.
+- **Ditempah / akan tiba:** tukar `"status"` kepada `"ditempah"` atau `"akan-tiba"`. Bila unit dah sampai, tukar kepada `"ada"`.
 - **Buang terus:** padam seluruh blok `{ ... }` kenderaan itu (dan semak koma).
 
-### Buang data contoh
+### Nota keselamatan
 
-8 kenderaan sedia ada ialah **data contoh**. Setiap satu ada baris `"contoh": true`, dan selagi ada baris ini, laman papar notis "Senarai ini ialah data contoh". Gantikan kenderaan contoh dengan stok sebenar, dan jangan letak `"contoh": true` pada kenderaan sebenar. Baris `"_nota"` di atas fail boleh dipadam.
+Fail `data/kenderaan.json` dan README ini **boleh dibaca oleh sesiapa** yang melawat laman web. Jangan masukkan maklumat dalaman seperti harga kos, no. casis, nama pelanggan atau nota bayaran.
+
+Jika anda tambah `"contoh": true` pada mana-mana kenderaan, laman akan papar notis "Senarai ini ialah data contoh".
 
 ---
 

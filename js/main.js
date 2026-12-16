@@ -13,7 +13,14 @@
   const notaContoh = $('nota-contoh');
   const butangTapis = document.querySelectorAll('.tapis-btn');
 
-  const state = { semua: [], jenis: 'semua', cari: '', sedia: false };
+  const pilihStatus = $('pilih-status');
+  const pilihSusun = $('pilih-susun');
+  const btnLagi = $('btn-lagi');
+  const lihatLagi = $('lihat-lagi');
+  const SAIZ_HALAMAN = 24;
+
+  const state = { semua: [], jenis: 'semua', cari: '', status: 'semua', susun: 'cadangan', had: SAIZ_HALAMAN, sedia: false };
+  const TERTIB_STATUS = { 'ada': 0, 'akan-tiba': 1, 'ditempah': 2, 'terjual': 3 };
 
   /* ---------- Carian ---------- */
   function normal(s) {
@@ -23,9 +30,10 @@
 
   function padan(k) {
     if (state.jenis !== 'semua' && k.jenis !== state.jenis) return false;
+    if (state.status !== 'semua' && K.status(k) !== state.status) return false;
     const q = normal(state.cari);
     if (!q) return true;
-    const teks = normal([k.jenama, k.model, k.tahun, K.labelJenis(k.jenis)].join(' '));
+    const teks = normal([k.jenama, k.model, k.tahun, K.labelJenis(k.jenis), k.warna, k.no_stok].join(' '));
     const rapat = teks.replace(/ /g, '');
     return q.split(' ').every(function (w) { return teks.indexOf(w) !== -1 || rapat.indexOf(w) !== -1; });
   }
@@ -35,16 +43,19 @@
     if (!state.sedia) return;
 
     const hasil = state.semua.filter(padan);
-    // Kenderaan yang masih ada dipaparkan dahulu, yang terjual di belakang.
-    hasil.sort(function (a, b) { return (K.terjual(a) ? 1 : 0) - (K.terjual(b) ? 1 : 0); });
+    susun(hasil);
 
-    grid.innerHTML = hasil.map(K.kadKenderaan).join('');
+    const papar = hasil.slice(0, state.had);
+    grid.innerHTML = papar.map(K.kadKenderaan).join('');
+    lihatLagi.hidden = hasil.length <= papar.length;
+    $('papar-kiraan').textContent = 'Memaparkan ' + papar.length + ' daripada ' + hasil.length + ' kenderaan';
     grid.hidden = hasil.length === 0;
     tiada.hidden = hasil.length !== 0;
 
     let teks = '<strong>' + hasil.length + '</strong> kenderaan ditemui';
     if (state.cari.trim()) teks += ' untuk “' + K.esc(state.cari.trim()) + '”';
     if (state.jenis !== 'semua') teks += ' · ' + K.labelJenis(state.jenis);
+    if (state.status !== 'semua') teks += ' · ' + K.labelStatus({ status: state.status });
     kiraan.innerHTML = teks;
 
     butangTapis.forEach(function (b) {
@@ -59,10 +70,31 @@
     }
   }
 
+  // Susunan: kenderaan sedia ada dahulu, kemudian akan tiba, ditempah dan terjual.
+  function susun(senarai) {
+    const harga = function (k) { return Number(k.harga) || 0; };
+    const banding = {
+      'harga-rendah': function (a, b) { return harga(a) - harga(b); },
+      'harga-tinggi': function (a, b) { return harga(b) - harga(a); },
+      'tahun': function (a, b) { return (Number(b.tahun) || 0) - (Number(a.tahun) || 0); },
+      'jarak': function (a, b) {
+        const ja = a.jarak_km == null ? Infinity : Number(a.jarak_km);
+        const jb = b.jarak_km == null ? Infinity : Number(b.jarak_km);
+        return ja - jb;
+      }
+    }[state.susun];
+    senarai.sort(function (a, b) {
+      const s = TERTIB_STATUS[K.status(a)] - TERTIB_STATUS[K.status(b)];
+      if (s) return s;
+      return banding ? banding(a, b) : (a._urutan - b._urutan);
+    });
+  }
+
   function tetapJenis(jenis) {
     state.jenis = (jenis === 'kereta' || jenis === 'motor') ? jenis : 'semua';
     const url = location.pathname + location.search + (state.jenis === 'semua' ? '' : '#' + state.jenis);
     history.replaceState(null, '', url);
+    state.had = SAIZ_HALAMAN;
     render();
   }
 
@@ -86,7 +118,29 @@
 
   input.addEventListener('input', function () {
     state.cari = input.value;
+    state.had = SAIZ_HALAMAN;
     render();
+  });
+
+  pilihStatus.addEventListener('change', function () {
+    state.status = pilihStatus.value;
+    state.had = SAIZ_HALAMAN;
+    render();
+  });
+
+  pilihSusun.addEventListener('change', function () {
+    state.susun = pilihSusun.value;
+    state.had = SAIZ_HALAMAN;
+    render();
+  });
+
+  btnLagi.addEventListener('click', function () {
+    const sebelum = state.had;
+    state.had += SAIZ_HALAMAN;
+    render();
+    // Alihkan fokus ke kad pertama yang baru dipaparkan.
+    const kad = grid.querySelectorAll('.kad-tajuk a')[sebelum];
+    if (kad) kad.focus();
   });
 
   borangCarian.addEventListener('submit', function (e) {
@@ -100,6 +154,8 @@
   $('btn-kosongkan').addEventListener('click', function () {
     input.value = '';
     state.cari = '';
+    state.status = 'semua';
+    pilihStatus.value = 'semua';
     tetapJenis('semua');
     grid.querySelector('a') && grid.querySelector('.kad-tajuk a').focus();
   });
@@ -118,6 +174,7 @@
 
   K.muatKenderaan()
     .then(function (senarai) {
+      senarai.forEach(function (k, i) { k._urutan = i; });
       state.semua = senarai;
       state.sedia = true;
       notaContoh.hidden = !senarai.some(function (k) { return k.contoh === true; });

@@ -43,6 +43,8 @@
     const nama = K.namaPenuh(k);
     const tajuk = nama + ' ' + (k.tahun || '');
     const sold = K.terjual(k);
+    const st = K.status(k);
+    const boleh = K.bolehBeli(k);
 
     kemaskiniMeta(k, tajuk);
 
@@ -53,14 +55,19 @@
       '<li><a href="index.html#' + k.jenis + '">' + K.labelJenis(k.jenis) + '</a></li>' +
       '<li><span aria-current="page">' + esc(tajuk) + '</span></li>';
 
-    const waUtama = sold ? K.mesejSerupa(k) : K.mesejMinat(k);
+    const waUtama = K.mesejWA(k);
+    const notaStatus = {
+      'akan-tiba': 'Unit ini <strong>dalam perjalanan</strong> ke kedai kami. WhatsApp untuk tempahan awal dan tarikh tiba.',
+      'ditempah': 'Unit ini telah <strong>ditempah</strong>. WhatsApp kami untuk cari unit yang serupa.',
+      'terjual': 'Kenderaan ini telah <strong>terjual</strong>. WhatsApp kami untuk cari kenderaan yang serupa.'
+    }[st];
     const telefon = String(K.KEDAI.whatsapp || '').replace(/\D/g, '');
 
-    bekas.className = 'butiran' + (sold ? ' is-terjual' : '');
+    bekas.className = 'butiran' + (sold ? ' is-terjual' : '') + (st === 'ditempah' ? ' is-ditempah' : '');
     bekas.removeAttribute('aria-busy');
     bekas.innerHTML =
       '<div class="kolum kolum-kiri">' +
-        galeriHTML(k, tajuk, sold) +
+        galeriHTML(k, tajuk) +
         '<div class="maklumat">' +
           '<section class="kad" aria-labelledby="spes-tajuk">' +
             '<h2 id="spes-tajuk">Spesifikasi</h2>' + spesifikasiHTML(k) +
@@ -84,33 +91,32 @@
 
       '<div class="kolum kolum-kanan">' +
         '<section class="kad ringkasan" aria-labelledby="tajuk-kenderaan">' +
-          '<span class="lencana-jenis-teks">' + K.labelJenis(k.jenis) + (sold ? ' · Terjual' : '') + '</span>' +
+          '<span class="lencana-jenis-teks">' + K.labelJenis(k.jenis) + ' · ' + K.labelStatus(k) + '</span>' +
           '<h1 id="tajuk-kenderaan">' + esc(nama) + '</h1>' +
           K.senaraiTag(k) +
           (k.lokasi ? '<p class="kad-lokasi">' + ikon('lokasi') + esc(k.lokasi) + '</p>' : '') +
-          '<p class="harga-besar">' + (sold ? '<span class="sr-only">Harga asal </span>' : '') + esc(K.rm(k.harga)) + '</p>' +
-          (!sold ? '<p class="harga-sub" id="harga-sub"></p>' : '') +
-          (sold ?
-            '<p class="nota-terjual">' + ikon('info') + '<span>Kenderaan ini telah <strong>terjual</strong>. WhatsApp kami untuk cari kenderaan yang serupa.</span></p>' : '') +
+          '<p class="harga-besar">' + (sold ? '<span class="sr-only">Harga asal </span>' : '') + esc(K.teksHarga(k)) + '</p>' +
+          (boleh ? '<p class="harga-sub" id="harga-sub"></p>' : '') +
+          (notaStatus ? '<p class="nota-terjual">' + ikon('info') + '<span>' + notaStatus + '</span></p>' : '') +
           '<div class="butang-tindakan">' +
             '<a class="btn btn-oren btn-besar" href="' + esc(K.pautanWA(waUtama)) + '" target="_blank" rel="noopener">' +
-              ikon('whatsapp') + (sold ? 'Tanya kenderaan serupa' : 'WhatsApp tentang kenderaan ini') + '</a>' +
+              ikon('whatsapp') + (boleh ? 'WhatsApp tentang kenderaan ini' : 'Tanya unit serupa') + '</a>' +
             '<div class="butang-tindakan-dua">' +
               '<a class="btn btn-garis" href="tel:+' + esc(telefon) + '">' + ikon('telefon') + 'Telefon</a>' +
               '<button type="button" class="btn btn-garis" id="btn-kongsi">' + ikon('kongsi') + 'Kongsi</button>' +
             '</div>' +
           '</div>' +
         '</section>' +
-        (!sold ? kalkulatorHTML(k) : '') +
+        (boleh && Number(k.harga) > 0 ? kalkulatorHTML(k) : '') +
       '</div>';
 
     initGaleri(k, tajuk);
     initKongsi(tajuk);
-    if (!sold) initKalkulator(k);
+    if (boleh && Number(k.harga) > 0) initKalkulator(k);
   }
 
   /* ---------- Galeri ---------- */
-  function galeriHTML(k, tajuk, sold) {
+  function galeriHTML(k, tajuk) {
     const g = k.gambar;
     let html = '<section class="galeri" aria-label="Galeri gambar">' +
       '<div class="galeri-utama" id="galeri-utama">';
@@ -126,7 +132,7 @@
           '<span class="galeri-kiraan" id="galeri-kiraan" aria-hidden="true">1 / ' + g.length + '</span>';
       }
     }
-    if (sold) html += '<span class="lencana-terjual besar">TERJUAL</span>';
+    html += K.lencanaStatus(k, true);
     html += '</div>';
 
     if (g.length > 1) {
@@ -179,6 +185,7 @@
   function spesifikasiHTML(k) {
     const motor = k.jenis === 'motor';
     const baris = [
+      ['borang', 'No. stok', k.no_stok],
       ['tag', 'Jenama', k.jenama],
       [motor ? 'motor' : 'kereta', 'Model', k.model],
       ['kalendar', 'Tahun', k.tahun],
@@ -187,6 +194,7 @@
       ['enjin', 'Kapasiti enjin', k.cc ? K.nombor(k.cc) + ' cc' : ''],
       ['minyak', 'Bahan api', k.bahan_api],
       ['warna', 'Warna', k.warna],
+      ['perisai', 'Gred', k.gred],
       ['pengguna', 'Bilangan pemilik', k.pemilik],
       ['lokasi', 'Lokasi', k.lokasi]
     ];
@@ -328,10 +336,13 @@
 
   /* ---------- Kenderaan lain ---------- */
   function paparLain(k, senarai) {
-    const ada = senarai.filter(function (x) { return x.id !== k.id && !K.terjual(x); });
-    const sama = ada.filter(function (x) { return x.jenis === k.jenis; });
-    const lain = ada.filter(function (x) { return x.jenis !== k.jenis; });
-    const pilih = sama.concat(lain).slice(0, 3);
+    // Utamakan model sama, kemudian jenama sama, kemudian jenis sama. Hanya unit yang boleh dibeli.
+    const ada = senarai.filter(function (x) { return x.id !== k.id && K.bolehBeli(x); });
+    function skor(x) {
+      return (x.model === k.model ? 4 : 0) + (x.jenama === k.jenama ? 2 : 0) + (x.jenis === k.jenis ? 1 : 0) +
+        (K.status(x) === 'ada' ? 0.5 : 0);
+    }
+    const pilih = ada.slice().sort(function (a, b) { return skor(b) - skor(a); }).slice(0, 3);
     if (!pilih.length) return;
     document.getElementById('grid-lain').innerHTML = pilih.map(K.kadKenderaan).join('');
     document.getElementById('lain').hidden = false;
@@ -339,12 +350,12 @@
 
   /* ---------- SEO / Open Graph ---------- */
   function kemaskiniMeta(k, tajuk) {
-    const harga = K.rm(k.harga);
+    const harga = K.teksHarga(k);
     const tajukPenuh = tajuk + ' – ' + harga + ' | ' + K.KEDAI.nama;
     const ringkas = [k.tahun, k.jarak_km != null ? K.nombor(k.jarak_km) + ' km' : '', k.jenis === 'motor' ? (k.cc ? k.cc + 'cc' : '') : k.transmisi]
       .filter(Boolean).join(', ');
     const desc = tajuk + ' dijual pada harga ' + harga + ' (' + ringkas + '). ' +
-      (K.terjual(k) ? 'Telah terjual. ' : '') + 'Lihat gambar, spesifikasi dan kira bayaran bulanan di ' + K.KEDAI.nama + '.';
+      (!K.bolehBeli(k) ? K.labelStatus(k) + '. ' : '') + 'Lihat gambar, spesifikasi dan kira bayaran bulanan di ' + K.KEDAI.nama + '.';
 
     document.title = tajukPenuh;
     function tetap(sel, nilai) { const el = document.querySelector(sel); if (el) el.setAttribute('content', nilai); }
@@ -371,7 +382,7 @@
         '@type': 'Offer',
         price: k.harga,
         priceCurrency: 'MYR',
-        availability: K.terjual(k) ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+        availability: { 'ada': 'https://schema.org/InStock', 'akan-tiba': 'https://schema.org/PreOrder' }[K.status(k)] || 'https://schema.org/SoldOut',
         itemCondition: 'https://schema.org/UsedCondition',
         seller: { '@type': 'AutoDealer', name: K.KEDAI.nama }
       }

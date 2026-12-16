@@ -19,6 +19,6 @@ window.KEDAI = {
   // deposit = peratus daripada harga, tempoh = tahun, kadar = % faedah setahun (kadar rata).
   kalkulator: {
     kereta: { deposit: 10, tempoh: 7, kadar: 3.5, tempohMaks: 9 },
-    motor: { deposit: 10, tempoh: 3, kadar: 5.5, tempohMaks: 5 }
+    motor: { deposit: 10, tempoh: 5, kadar: 5.5, tempohMaks: 5 }
   }
 };

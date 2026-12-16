@@ -72,6 +72,37 @@
     return k.sold === true;
   }
 
+  // Status stok: "ada" (sedia ada), "akan-tiba", "ditempah", atau terjual ("sold": true).
+  function status(k) {
+    if (terjual(k)) return 'terjual';
+    const s = String(k.status || 'ada').toLowerCase();
+    return (s === 'akan-tiba' || s === 'ditempah') ? s : 'ada';
+  }
+
+  const LABEL_STATUS = { 'ada': 'Sedia ada', 'akan-tiba': 'Akan tiba', 'ditempah': 'Ditempah', 'terjual': 'Terjual' };
+
+  function labelStatus(k) {
+    return LABEL_STATUS[status(k)];
+  }
+
+  // Boleh dibeli sekarang? (sedia ada atau akan tiba)
+  function bolehBeli(k) {
+    const s = status(k);
+    return s === 'ada' || s === 'akan-tiba';
+  }
+
+  function lencanaStatus(k, besar) {
+    const s = status(k);
+    if (s === 'ada') return '';
+    return '<span class="lencana-status status-' + s + (besar ? ' besar' : '') + '">' + labelStatus(k).toUpperCase() + '</span>';
+  }
+
+  function teksHarga(k) {
+    if (k.harga_teks) return k.harga_teks;
+    if (k.harga == null || k.harga === '') return 'Hubungi kami';
+    return rm(k.harga);
+  }
+
   /* ---------- WhatsApp ---------- */
   function pautanWA(mesej) {
     const no = String(KEDAI.whatsapp || '').replace(/\D/g, '');
@@ -79,11 +110,17 @@
   }
 
   function mesejMinat(k) {
-    return 'Hai, saya berminat dengan ' + namaPenuh(k) + ' ' + k.tahun + ' harga ' + rm(k.harga) + '. Masih ada?';
+    return 'Hai, saya berminat dengan ' + namaPenuh(k) + ' ' + k.tahun + ' harga ' + teksHarga(k) + '. Masih ada?' +
+      (k.no_stok ? ' (No. stok: ' + k.no_stok + ')' : '');
   }
 
   function mesejSerupa(k) {
-    return 'Hai, saya nampak ' + namaPenuh(k) + ' ' + k.tahun + ' dah terjual. Ada kenderaan lain yang serupa?';
+    return 'Hai, saya nampak ' + namaPenuh(k) + ' ' + k.tahun + ' dah ' + (status(k) === 'ditempah' ? 'ditempah' : 'terjual') +
+      '. Ada unit lain yang serupa?' + (k.no_stok ? ' (No. stok: ' + k.no_stok + ')' : '');
+  }
+
+  function mesejWA(k) {
+    return bolehBeli(k) ? mesejMinat(k) : mesejSerupa(k);
   }
 
   // Buka WhatsApp dalam tab baru (atau tab sama jika tetingkap baru disekat).
@@ -120,6 +157,7 @@
     if (k.jarak_km != null && k.jarak_km !== '') t.push({ ikon: 'meter', teks: nombor(k.jarak_km) + ' km', label: 'Jarak' });
     if (k.jenis === 'motor') {
       if (k.cc) t.push({ ikon: 'enjin', teks: k.cc + 'cc', label: 'Kapasiti enjin' });
+      else if (k.gred) t.push({ ikon: 'perisai', teks: 'Gred ' + k.gred, label: 'Gred' });
     } else if (k.transmisi) {
       t.push({ ikon: 'gear', teks: k.transmisi, label: 'Transmisi' });
     }
@@ -146,23 +184,25 @@
     const tajuk = nama + ' ' + (k.tahun || '');
     const butiran = pautanButiran(k);
     const sold = terjual(k);
-    const waTeks = sold ? 'Tanya serupa' : 'WhatsApp';
-    const waLabel = sold ? 'WhatsApp: tanya kenderaan serupa dengan ' + tajuk : 'WhatsApp tentang ' + tajuk;
+    const boleh = bolehBeli(k);
+    const waTeks = boleh ? 'WhatsApp' : 'Tanya serupa';
+    const waLabel = boleh ? 'WhatsApp tentang ' + tajuk : 'WhatsApp: tanya kenderaan serupa dengan ' + tajuk;
 
     return '' +
-      '<article class="kad-kenderaan' + (sold ? ' is-terjual' : '') + '">' +
+      '<article class="kad-kenderaan' + (sold ? ' is-terjual' : '') + (status(k) === 'ditempah' ? ' is-ditempah' : '') + '">' +
         '<a class="kad-media" href="' + butiran + '" tabindex="-1" aria-hidden="true">' +
           mediaKenderaan(k, '') +
           '<span class="lencana-jenis">' + esc(labelJenis(k.jenis)) + '</span>' +
-          (sold ? '<span class="lencana-terjual">TERJUAL</span>' : '') +
+          lencanaStatus(k) +
         '</a>' +
         '<div class="kad-isi">' +
           '<h3 class="kad-tajuk"><a href="' + butiran + '">' + esc(nama) + '</a></h3>' +
+          (status(k) !== 'ada' ? '<span class="sr-only">Status: ' + labelStatus(k) + '.</span>' : '') +
           senaraiTag(k) +
           (k.lokasi ? '<p class="kad-lokasi">' + ikon('lokasi') + esc(k.lokasi) + '</p>' : '') +
-          '<p class="kad-harga">' + (sold ? '<span class="sr-only">Terjual. Harga asal </span>' : '') + esc(rm(k.harga)) + '</p>' +
+          '<p class="kad-harga">' + (sold ? '<span class="sr-only">Harga asal </span>' : '') + esc(teksHarga(k)) + '</p>' +
           '<div class="kad-butang">' +
-            '<a class="btn btn-oren btn-kecil" href="' + esc(pautanWA(sold ? mesejSerupa(k) : mesejMinat(k))) + '" target="_blank" rel="noopener" aria-label="' + esc(waLabel) + '">' +
+            '<a class="btn btn-oren btn-kecil" href="' + esc(pautanWA(mesejWA(k))) + '" target="_blank" rel="noopener" aria-label="' + esc(waLabel) + '">' +
               ikon('whatsapp') + waTeks + '</a>' +
             '<a class="btn btn-garis btn-kecil" href="' + butiran + '" aria-label="Butiran ' + esc(tajuk) + '">Butiran</a>' +
           '</div>' +
@@ -232,6 +272,12 @@
     namaPenuh: namaPenuh,
     labelJenis: labelJenis,
     terjual: terjual,
+    status: status,
+    labelStatus: labelStatus,
+    bolehBeli: bolehBeli,
+    lencanaStatus: lencanaStatus,
+    teksHarga: teksHarga,
+    mesejWA: mesejWA,
     pautanWA: pautanWA,
     bukaWA: bukaWA,
     mesejMinat: mesejMinat,
